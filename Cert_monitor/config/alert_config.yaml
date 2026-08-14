@@ -9,4 +9,4 @@ recipients:
 
 teams:
 enabled: true
-webhook_url: "${TEAMS_WEBHOOK_URL}"
+webhook_url: "${https://your-teams-workflow-webhook-url"
