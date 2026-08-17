@@ -1,3 +1,0 @@
-database_url: "mysql:///cert_monitor.db"
-scan_concurrency: 10
-expiry_warn_days: 30
