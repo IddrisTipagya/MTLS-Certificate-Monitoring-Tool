@@ -1,8 +1,0 @@
-targets:
-- name: "Production Web"
-host: "www.example.com"
-port: 443
-
-- name: "Test API"
-host: "api.test.local"
-port: 8443

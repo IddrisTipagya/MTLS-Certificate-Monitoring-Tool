@@ -1,0 +1,26 @@
+targets:
+
+  - name: Google
+    host: google.com
+    port: 443
+    enabled: true
+
+  - name: GitHub
+    host: github.com
+    port: 443
+    enabled: true
+
+  - name: Cloudflare
+    host: cloudflare.com
+    port: 443
+    enabled: true
+
+  - name: Microsoft
+    host: microsoft.com
+    port: 443
+    enabled: true
+
+  - name: Wikipedia
+    host: wikipedia.org
+    port: 443
+    enabled: true

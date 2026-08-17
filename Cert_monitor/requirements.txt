@@ -1,0 +1,55 @@
+# =========================
+# API / Web Server
+# =========================
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+
+# =========================
+# SSL/TLS Scanning
+# =========================
+sslyze
+cryptography
+
+# =========================
+# Database - MySQL
+# =========================
+SQLAlchemy
+PyMySQL
+mysql-connector-python
+
+# =========================
+# Configuration
+# =========================
+PyYAML
+python-dotenv
+
+# =========================
+# HTTP / API
+# =========================
+requests
+httpx
+
+# =========================
+# Microsoft Teams Alerts
+# =========================
+pymsteams
+
+# =========================
+# Reporting
+# =========================
+pandas
+openpyxl
+reportlab
+
+# =========================
+# Scheduling
+# =========================
+APScheduler
+
+# =========================
+# Testing
+# =========================
+pytest
+pytest-asyncio
