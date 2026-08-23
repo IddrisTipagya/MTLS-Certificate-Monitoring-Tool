@@ -5,7 +5,7 @@ from src.database.connection import get_db
 from src.database.repository import save_scan
 from src.scanner.sslyze_scanner import scan_endpoint
 from src.reporting.json_export import write_scan_json
-from src.alerts.teams import send_teams_alert
+from src.alerts.teams_alert import send_teams_alert
 from src.config.settings import get_settings
 
 router = APIRouter(prefix="/scans", tags=["scans"])
