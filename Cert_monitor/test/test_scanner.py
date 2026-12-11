@@ -36,3 +36,12 @@ def test_days_remaining_expired_is_negative():
 )
 def test_classify_thresholds(days, expected):
     assert classify(days, warning_days=30, critical_days=15) == expected
+
+
+def test_relative_sqlite_path_is_inside_project():
+    """./data/x.db must resolve to the project folder, not the current folder."""
+    from src.config.settings import BASE_DIR
+    from src.database.connection import _make_engine
+
+    engine = _make_engine("sqlite:///./data/test_resolve.db")
+    assert engine.url.database == str(BASE_DIR / "data" / "test_resolve.db")

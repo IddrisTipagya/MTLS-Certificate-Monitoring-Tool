@@ -1,11 +1,9 @@
 """Database engine and sessions. DATABASE_URL picks SQLite (default) or MySQL."""
-from pathlib import Path
-
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.config.settings import get_settings
+from src.config.settings import get_settings, resolve_path
 from src.database.models import Base
 
 
@@ -15,9 +13,12 @@ def _make_engine(url: str):
     if parsed.get_backend_name() == "sqlite":
         db_file = parsed.database
         if db_file and db_file != ":memory:":
-            Path(db_file).parent.mkdir(parents=True, exist_ok=True)  # create ./data/
+            # ./data/x.db means "inside the project", whatever folder we start from.
+            db_path = resolve_path(db_file)
+            db_path.parent.mkdir(parents=True, exist_ok=True)  # create ./data/
+            parsed = parsed.set(database=str(db_path))
         # FastAPI may use the connection from another thread. Allow that.
-        return create_engine(url, connect_args={"check_same_thread": False})
+        return create_engine(parsed, connect_args={"check_same_thread": False})
     # MySQL and others: test the connection before use and recycle stale ones.
     return create_engine(url, pool_pre_ping=True, pool_recycle=1800)
 
