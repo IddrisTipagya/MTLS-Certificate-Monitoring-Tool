@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.routes.certificates import router as certificates_router
+from src.api.routes.dashboard import router as dashboard_router
 from src.api.routes.health import router as health_router
 from src.api.routes.scan import router as scan_router
 from src.config.settings import get_settings
@@ -36,3 +37,4 @@ app.add_middleware(
 app.include_router(health_router, prefix=settings.api_prefix)
 app.include_router(scan_router, prefix=settings.api_prefix)
 app.include_router(certificates_router, prefix=settings.api_prefix)
+app.include_router(dashboard_router)  # dashboard page at "/" (no API prefix)

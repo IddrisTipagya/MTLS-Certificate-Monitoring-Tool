@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__APP_NAME__</title>
+<style>
+  /* Colors in one place. Status colors are reused by cards, badges and rows. */
+  :root {
+    --bg: #f3f5f8;
+    --panel: #ffffff;
+    --text: #18202b;
+    --muted: #5a6575;
+    --line: #dde2e9;
+    --brand: #1d3557;
+    --healthy: #1e8e3e;
+    --warning: #c77700;
+    --critical: #d9480f;
+    --expired: #9b1c1c;
+    --error: #6b7280;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    /* System fonts only: nothing is downloaded, so it works offline. */
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  /* Header bar */
+  header {
+    background: var(--brand);
+    color: #fff;
+    padding: 18px 32px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  header h1 { margin: 0; font-size: 1.6rem; font-weight: 650; letter-spacing: .2px; }
+  header .sub { margin-top: 4px; font-size: .95rem; opacity: .85; }
+  .actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .actions label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: .95rem; }
+  .actions input[type=checkbox] { width: 18px; height: 18px; }
+  button#scan-btn {
+    background: #fff;
+    color: var(--brand);
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 22px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button#scan-btn:hover:not(:disabled) { background: #e7eef8; }
+  button#scan-btn:disabled { opacity: .65; cursor: progress; }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 40px; }
+
+  /* Short message after a scan (success or error) */
+  #message { display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 8px; font-weight: 600; }
+  #message.ok { display: block; background: #e6f4ea; color: #145c2a; border: 1px solid #b7dfc2; }
+  #message.fail { display: block; background: #fdecea; color: #8a1c1c; border: 1px solid #f3b8b3; }
+
+  /* Five count cards */
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 10px; }
+  .card {
+    background: var(--panel);
+    border-radius: 10px;
+    padding: 16px 20px;
+    border-top: 6px solid var(--c);
+    box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  }
+  .card .label { font-size: .95rem; font-weight: 650; color: var(--c); text-transform: uppercase; letter-spacing: .6px; }
+  .card .count { font-size: 3rem; font-weight: 750; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .card.zero .count { color: #a4adba; }  /* gray out cards with nothing in them */
+
+  .thresholds { color: var(--muted); font-size: .95rem; margin: 6px 0 22px; }
+
+  /* Table of current certificates */
+  .panel { background: var(--panel); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); background: #fafbfc; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { border-left: 5px solid var(--c, transparent); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th.num { text-align: right; }
+  td.days { font-size: 1.25rem; font-weight: 700; color: var(--c); }
+  td.nowrap { white-space: nowrap; }
+  .host { font-weight: 600; word-break: break-all; }
+  .detail { color: var(--muted); font-size: .85rem; margin-top: 2px; word-break: break-word; }
+  .badge {
+    display: inline-block;
+    min-width: 84px;
+    text-align: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--c);
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+  .empty { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 1.15rem; }
+
+  /* Status color variable, used through var(--c) above */
+  .s-healthy  { --c: var(--healthy); }
+  .s-warning  { --c: var(--warning); }
+  .s-critical { --c: var(--critical); }
+  .s-expired  { --c: var(--expired); }
+  .s-error    { --c: var(--error); }
+
+  /* Smaller laptop screens: cards wrap onto more rows */
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: repeat(3, 1fr); }
+    header, main { padding-left: 16px; padding-right: 16px; }
+  }
+  @media (max-width: 560px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>__APP_NAME__</h1>
+    <div class="sub">Last scan: <span id="last-scan">never</span></div>
+  </div>
+  <div class="actions">
+    <!-- Unchecked by default so a demo works without internet -->
+    <label><input type="checkbox" id="include-endpoints"> Include live endpoints</label>
+    <button id="scan-btn" type="button">Scan now</button>
+  </div>
+</header>
+
+<main>
+  <div id="message" role="status"></div>
+
+  <!-- One card per status. The count is filled in by JavaScript. -->
+  <section class="cards">
+    <div class="card s-healthy"><div class="label">Healthy</div><div class="count" data-status="healthy">0</div></div>
+    <div class="card s-warning"><div class="label">Warning</div><div class="count" data-status="warning">0</div></div>
+    <div class="card s-critical"><div class="label">Critical</div><div class="count" data-status="critical">0</div></div>
+    <div class="card s-expired"><div class="label">Expired</div><div class="count" data-status="expired">0</div></div>
+    <div class="card s-error"><div class="label">Error</div><div class="count" data-status="error">0</div></div>
+  </section>
+  <div class="thresholds" id="thresholds"></div>
+
+  <section class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Name / Host</th>
+          <th class="num">Port</th>
+          <th class="num">Days left</th>
+          <th>Expires</th>
+          <th>Issuer</th>
+          <th>Last scanned</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  // The server replaces this placeholder with the real API prefix (e.g. "/api/v1").
+  const API = "__API_PREFIX__";
+  const KNOWN = ["healthy", "warning", "critical", "expired", "error"];
+
+  // Small helper: create an element with optional class and text.
+  // textContent is used everywhere, so data from the server is never run as HTML.
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // Map any status to one of the five known ones (for colors).
+  function statusClass(status) {
+    return "s-" + (KNOWN.includes(status) ? status : "error");
+  }
+
+  // The API sends UTC times. SQLite drops the "+00:00", so add "Z" when missing.
+  function parseDate(value) {
+    if (!value) return null;
+    const hasZone = /([zZ]|[+-]\d\d:?\d\d)$/.test(value);
+    const d = new Date(hasZone ? value : value + "Z");
+    return isNaN(d) ? null : d;
+  }
+
+  function formatDate(value) {
+    const d = parseDate(value);
+    return d ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "-";
+  }
+
+  function formatDateTime(value) {
+    const d = parseDate(value);
+    return d ? d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+  }
+
+  // Pull the CN (common name) out of a string like "CN=My CA,O=Example".
+  function commonName(dn) {
+    if (!dn) return null;
+    const match = /(?:^|,)\s*CN=((?:\\.|[^,])+)/.exec(dn);
+    return match ? match[1].replace(/\\(.)/g, "$1") : dn;
+  }
+
+  // Fetch JSON from the API and throw a readable error on failure.
+  async function getJson(path, options) {
+    const response = await fetch(API + path, options);
+    if (!response.ok) {
+      let detail = response.status + " " + response.statusText;
+      try { const body = await response.json(); if (body.detail) detail = body.detail; } catch (e) { /* not JSON */ }
+      throw new Error(detail);
+    }
+    return response.json();
+  }
+
+  // Fill the header time, the five cards and the threshold line.
+  function renderSummary(summary) {
+    document.getElementById("last-scan").textContent = summary.last_scan ? formatDateTime(summary.last_scan) : "never";
+    for (const node of document.querySelectorAll(".count[data-status]")) {
+      const n = summary.by_status[node.dataset.status] || 0;
+      node.textContent = n;
+      node.parentElement.classList.toggle("zero", n === 0);  // gray when empty
+    }
+    document.getElementById("thresholds").textContent =
+      "Thresholds: warning ≤ " + summary.warning_days + " days, critical ≤ " + summary.critical_days + " days";
+  }
+
+  // Build one table row per certificate.
+  function renderRows(scans) {
+    const tbody = document.getElementById("rows");
+    tbody.replaceChildren();  // clear old rows
+
+    if (scans.length === 0) {
+      const tr = el("tr");
+      const td = el("td", "empty", "No scans yet. Click Scan now.");
+      td.colSpan = 7;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const s of scans) {
+      const tr = el("tr", statusClass(s.status));
+
+      // Status badge
+      const statusTd = el("td");
+      statusTd.appendChild(el("span", "badge", s.status));
+      tr.appendChild(statusTd);
+
+      // Host (or file path) with a small "file"/"endpoint" tag
+      const hostTd = el("td");
+      const hostLine = el("div");
+      hostLine.appendChild(el("span", "host", s.host));
+      hostLine.appendChild(el("span", "tag", s.source === "file" ? "file" : "endpoint"));
+      hostTd.appendChild(hostLine);
+      if (s.error_message) hostTd.appendChild(el("div", "detail", s.error_message));  // why it failed
+      tr.appendChild(hostTd);
+
+      tr.appendChild(el("td", "num", s.source === "file" ? "-" : s.port));  // files have no port
+      tr.appendChild(el("td", "num days", s.days_remaining === null ? "-" : s.days_remaining));
+      tr.appendChild(el("td", "nowrap", formatDate(s.not_after)));
+      tr.appendChild(el("td", null, commonName(s.issuer) || commonName(s.subject) || "-"));
+      tr.appendChild(el("td", "nowrap", formatDateTime(s.scanned_at)));
+      tbody.appendChild(tr);
+    }
+  }
+
+  // Load summary and table together.
+  async function loadData() {
+    const [summary, scans] = await Promise.all([
+      getJson("/certificates/summary"),
+      getJson("/certificates/current"),
+    ]);
+    renderSummary(summary);
+    renderRows(scans);
+  }
+
+  function showMessage(text, ok) {
+    const box = document.getElementById("message");
+    box.textContent = text;
+    box.className = ok ? "ok" : "fail";
+  }
+
+  // "Scan now": run the full scan, then reload the page data.
+  async function runScan() {
+    const button = document.getElementById("scan-btn");
+    const withEndpoints = document.getElementById("include-endpoints").checked;
+    button.disabled = true;
+    button.textContent = "Scanning…";
+    try {
+      const result = await getJson("/scans/run?endpoints=" + (withEndpoints ? "true" : "false"), { method: "POST" });
+      await loadData();
+      showMessage("Scan finished: " + result.count + " certificate(s) checked.", true);
+    } catch (err) {
+      showMessage("Scan failed: " + err.message, false);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Scan now";
+    }
+  }
+
+  document.getElementById("scan-btn").addEventListener("click", runScan);
+  loadData().catch(err => showMessage("Could not load data: " + err.message, false));
+</script>
+</body>
+</html>

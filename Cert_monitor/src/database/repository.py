@@ -1,6 +1,6 @@
 """Read/write helpers for scan results."""
 from datetime import datetime, timezone
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from src.database.models import MonitoredTarget, ScanResult
 
@@ -72,5 +72,29 @@ def expiring_scans(db: Session, days: int = 30) -> list[ScanResult]:
                 ScanResult.days_remaining <= days,
             )
             .order_by(ScanResult.days_remaining.asc())
+        )
+    )
+
+
+def current_scans(db: Session) -> list[ScanResult]:
+    """Latest scan of every target (one row per host + port + source).
+
+    Every scan adds a history row, so we keep only the newest one per target.
+    Most urgent first (fewest days left); errors (days_remaining None) last.
+    """
+    # Subquery: the highest id (= newest row) for each host/port/source group.
+    newest_ids = (
+        select(func.max(ScanResult.id))
+        .group_by(ScanResult.host, ScanResult.port, ScanResult.source)
+    )
+    return list(
+        db.scalars(
+            select(ScanResult)
+            .where(ScanResult.id.in_(newest_ids))  # keep only the newest rows
+            .order_by(
+                ScanResult.days_remaining.is_(None),  # False (has days) before True (None)
+                ScanResult.days_remaining.asc(),  # then fewest days left first
+                ScanResult.host.asc(),  # stable order for equal days
+            )
         )
     )

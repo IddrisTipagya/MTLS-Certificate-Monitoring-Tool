@@ -1,0 +1,115 @@
+"""Dashboard page, /certificates/current and /certificates/summary. No network."""
+from unittest.mock import patch
+
+from src.database.repository import current_scans, save_scan
+
+PREFIX = "/api/v1"
+STATUSES = {"healthy", "warning", "critical", "expired", "error"}
+
+
+def fake_result(host, status, days, port=443, source="endpoint", name=None):
+    """A minimal common-format result dict with fake data."""
+    return {
+        "name": name or host,
+        "source": source,
+        "host": host,
+        "port": port,
+        "status": status,
+        "days_remaining": days,
+        "not_after": None,
+        "issuer": "CN=Fake Test CA,O=Example",
+        "subject": f"CN={host}",
+        "san_names": [host],
+        "supported_tls_versions": [],
+        "security_findings": [],
+        "error_message": "connection refused" if status == "error" else None,
+        "raw_result": {},
+    }
+
+
+def seed(db):
+    """Store a small, known set of fake results."""
+    save_scan(db, fake_result("old.example.test", "healthy", 200))  # first scan ...
+    save_scan(db, fake_result("old.example.test", "critical", 5))  # ... latest scan wins
+    save_scan(db, fake_result("ok.example.test", "healthy", 90))
+    save_scan(db, fake_result("warn.example.test", "warning", 20))
+    save_scan(db, fake_result("/certs/fake.pem", "expired", -3, port=0, source="file", name="fake.pem"))
+    save_scan(db, fake_result("down.example.test", "error", None))
+
+
+def test_dashboard_page(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Scan now" in response.text
+    assert "__API_PREFIX__" not in response.text  # placeholder was replaced
+    assert "__APP_NAME__" not in response.text
+    assert f'"{PREFIX}"' in response.text  # the real prefix is in the JS
+
+
+def test_summary_empty(client):
+    body = client.get(f"{PREFIX}/certificates/summary").json()
+    assert body["total"] == 0
+    assert body["by_status"] == {s: 0 for s in STATUSES}
+    assert body["last_scan"] is None
+    assert body["warning_days"] == 30
+    assert body["critical_days"] == 15
+
+
+def test_current_empty(client):
+    response = client.get(f"{PREFIX}/certificates/current")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_current_order_and_dedup(client, db):
+    seed(db)
+    rows = client.get(f"{PREFIX}/certificates/current").json()
+
+    # 6 rows saved, but old.example.test was scanned twice -> 5 current rows.
+    assert len(rows) == 5
+    assert [r["host"] for r in rows] == [
+        "/certs/fake.pem",  # -3 days
+        "old.example.test",  # 5 days (latest scan, not the old 200)
+        "warn.example.test",  # 20 days
+        "ok.example.test",  # 90 days
+        "down.example.test",  # None -> last
+    ]
+    assert rows[1]["status"] == "critical"
+    assert rows[0]["source"] == "file" and rows[0]["port"] == 0
+    assert rows[-1]["days_remaining"] is None
+
+
+def test_current_scans_repository(db):
+    seed(db)
+    hosts = [s.host for s in current_scans(db)]
+    assert hosts.count("old.example.test") == 1
+
+
+def test_summary_counts(client, db):
+    seed(db)
+    body = client.get(f"{PREFIX}/certificates/summary").json()
+    assert body["total"] == 5
+    assert body["by_status"] == {
+        "healthy": 1,  # only ok.example.test; old.example.test is now critical
+        "warning": 1,
+        "critical": 1,
+        "expired": 1,
+        "error": 1,
+    }
+    assert body["last_scan"] is not None
+
+
+@patch("src.services.scan_service.scan_certificate_folder")
+def test_scan_now_without_endpoints(mock_folder, client):
+    """What the "Scan now" button does (checkbox unchecked): files only."""
+    mock_folder.return_value = [
+        fake_result("/certs/demo.pem", "warning", 25, port=0, source="file", name="demo.pem")
+    ]
+    response = client.post(f"{PREFIX}/scans/run", params={"endpoints": "false"})
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
+
+    # The new result shows up in the dashboard data.
+    summary = client.get(f"{PREFIX}/certificates/summary").json()
+    assert summary["by_status"]["warning"] == 1
