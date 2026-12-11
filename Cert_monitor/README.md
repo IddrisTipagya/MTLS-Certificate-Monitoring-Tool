@@ -67,8 +67,20 @@ dates are relative to today, so run it again before a demo.
 uvicorn src.api.main:app --reload
 ```
 
-- Dashboard: http://localhost:8000
+- Dashboard: http://localhost:8000 (opens the login page first)
 - API docs (Swagger): http://localhost:8000/docs
+
+### Login
+
+The dashboard and the scan/certificate API need a login.
+Demo login: username `admin`, password `admin123`.
+Change them with `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in `.env`.
+
+- In the browser: log in on `/login`. A signed, HttpOnly cookie keeps you
+  logged in for `SESSION_HOURS` (default 8). **Log out** deletes it.
+- From scripts: use HTTP Basic auth, for example
+  `curl -u admin:admin123 http://localhost:8000/api/v1/certificates/summary`
+- `/api/v1/health` stays open, so Docker and monitoring tools can check it.
 
 On the dashboard, **Scan now** scans all certificate files in `CERT_FOLDER`.
 If **Include live endpoints** is checked, it also scans the enabled targets in
@@ -102,6 +114,9 @@ Settings come from `.env` (see `.env.example`). Real environment variables win o
 | `TARGETS_FILE` | YAML file with live endpoints |
 | `CERT_FOLDER` | Folder with certificate files |
 | `JSON_OUTPUT_DIR` | Where JSON results are written (`latest_scans.json` + one file per target) |
+| `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD` | Login for the dashboard and API (demo: `admin` / `admin123`) |
+| `SESSION_SECRET` | Key that signs the login cookie. Empty: a random key each start (users log in again after a restart) |
+| `SESSION_HOURS` | How long a login lasts (default 8) |
 | `ALERT_DRY_RUN` | `true` (default): print alerts to the console, send nothing |
 | `TEAMS_WEBHOOK_URL` | Power Automate Workflows webhook URL |
 | `SMTP_HOST`, `SMTP_PORT` | Mail server (STARTTLS, port 587 by default) |
@@ -146,6 +161,9 @@ The file scanner tests generate their own fake certificates.
   `.gitignore` also blocks `*.key`, `*.p12`, `*.pfx` and `*.jks`.
 - Secrets (webhook URL, SMTP password, database password) live only in `.env`.
 - `.dockerignore` keeps `.env`, keys and local data out of the Docker image.
+- Login: the password is checked with a constant-time compare, and the cookie
+  is HMAC-signed, so it cannot be changed or faked. `admin123` is a demo
+  password only. The app logs a warning at start while it is still in use.
 
 ## Known limits and next steps
 
@@ -154,4 +172,6 @@ The file scanner tests generate their own fake certificates.
 - `init_db` creates missing tables but does not migrate existing ones. An older
   MySQL database needs the new `source` column added by hand.
 - The `AlertHistory` table exists but is not used yet.
-- The dashboard and API have no login.
+- Login is one shared user from `.env`: no user list, roles or lockout after
+  failed attempts. Run behind HTTPS before real use (then mark the cookie
+  `secure`).

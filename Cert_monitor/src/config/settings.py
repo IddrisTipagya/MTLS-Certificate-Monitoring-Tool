@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     cert_folder: str = str(BASE_DIR / "sample_certs")  # certificate files
     json_output_dir: str = str(BASE_DIR / "reports" / "json")
 
+    # Dashboard login. Change these in .env for anything beyond a demo.
+    dashboard_username: str = "admin"
+    dashboard_password: str = "admin123"
+    # Key that signs the login cookie. Empty = random key at each start
+    # (everyone must log in again after a restart).
+    session_secret: str = ""
+    session_hours: int = 8  # how long a login lasts
+
     # Alerts. Dry-run is ON by default: alerts are printed, not sent.
     alert_dry_run: bool = True
     teams_webhook_url: str = ""  # Power Automate Workflows webhook URL

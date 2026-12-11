@@ -19,6 +19,10 @@ os.environ.update(
         "SMTP_PASSWORD": "",
         "SMTP_FROM": "",
         "SMTP_TO": "",
+        # Fixed demo login for tests (same as the defaults).
+        "DASHBOARD_USERNAME": "admin",
+        "DASHBOARD_PASSWORD": "admin123",
+        "SESSION_SECRET": "test-only-secret",
     }
 )
 
@@ -56,8 +60,8 @@ def db():
 
 
 @pytest.fixture()
-def client(db):
-    """FastAPI test client that uses the test database."""
+def anon_client(db):
+    """Test client that is NOT logged in. Uses the test database."""
 
     def override_get_db():
         yield db
@@ -66,3 +70,11 @@ def client(db):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def client(anon_client):
+    """Test client that is already logged in (has the session cookie)."""
+    response = anon_client.post("/login", json={"username": "admin", "password": "admin123"})
+    assert response.status_code == 200
+    return anon_client

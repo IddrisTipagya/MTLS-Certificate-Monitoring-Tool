@@ -3,8 +3,10 @@ import html as html_lib
 import json
 from pathlib import Path
 
-from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from src.api.auth import current_user
 
 from src.config.settings import get_settings
 
@@ -15,8 +17,11 @@ DASHBOARD_FILE = Path(__file__).resolve().parent.parent / "static" / "dashboard.
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-def dashboard() -> HTMLResponse:
+def dashboard(request: Request):
     """Return the dashboard page with the API prefix filled in."""
+    if current_user(request) is None:
+        # Not logged in: send the browser to the login page instead.
+        return RedirectResponse("/login", status_code=303)
     settings = get_settings()
     html = DASHBOARD_FILE.read_text(encoding="utf-8")  # read the page template
     # json.dumps gives a safe, quoted JavaScript string, e.g. "/api/v1".

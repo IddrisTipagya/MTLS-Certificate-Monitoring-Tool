@@ -57,6 +57,11 @@
     cursor: pointer;
   }
   button#scan-btn:hover:not(:disabled) { background: #e7eef8; }
+  button#logout-btn {
+    padding: 8px 14px; font-size: 14px; background: transparent; color: inherit;
+    border: 1px solid currentColor; border-radius: 6px; cursor: pointer; opacity: .85;
+  }
+  button#logout-btn:hover { opacity: 1; }
   button#scan-btn:disabled { opacity: .65; cursor: progress; }
 
   main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 40px; }
@@ -148,6 +153,7 @@
     <!-- Unchecked by default so a demo works without internet -->
     <label><input type="checkbox" id="include-endpoints"> Include live endpoints</label>
     <button id="scan-btn" type="button">Scan now</button>
+    <button id="logout-btn" type="button">Log out</button>
   </div>
 </header>
 
@@ -229,6 +235,11 @@
   // Fetch JSON from the API and throw a readable error on failure.
   async function getJson(path, options) {
     const response = await fetch(API + path, options);
+    if (response.status === 401) {
+      // Login expired (or server restarted): go back to the login page.
+      window.location.href = "/login";
+      throw new Error("Login required");
+    }
     if (!response.ok) {
       let detail = response.status + " " + response.statusText;
       try { const body = await response.json(); if (body.detail) detail = body.detail; } catch (e) { /* not JSON */ }
@@ -324,6 +335,12 @@
   }
 
   document.getElementById("scan-btn").addEventListener("click", runScan);
+
+  // Log out: the server deletes the session cookie, then show the login page.
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    await fetch("/logout", { method: "POST" });
+    window.location.href = "/login";
+  });
   loadData().catch(err => showMessage("Could not load data: " + err.message, false));
 </script>
 </body>
