@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from sqlalchemy import text
-from src.database.connection import engine
+from src.database import connection
 
 router = APIRouter(tags=["health"])
 
@@ -9,7 +9,7 @@ router = APIRouter(tags=["health"])
 def health():
     db_status = "ok"
     try:
-        with engine.connect() as conn:
+        with connection.engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except Exception:
         db_status = "error"

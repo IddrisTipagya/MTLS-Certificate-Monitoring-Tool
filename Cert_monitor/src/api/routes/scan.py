@@ -1,71 +1,34 @@
+"""Scan endpoints: scan one host, or run the full scan (targets + cert folder)."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from src.api.schemas import ScanRequest, ScanResponse
 from src.database.connection import get_db
-from src.database.repository import save_scan
-from src.scanner.sslyze_scanner import scan_endpoint
-from src.reporting.json_export import write_scan_json
-from src.alerts.teams_alert import send_teams_alert
-from src.config.settings import get_settings
+from src.services.scan_service import run_full_scan, scan_one_endpoint
 
 router = APIRouter(prefix="/scans", tags=["scans"])
-settings = get_settings()
 
 
 @router.post("", response_model=ScanResponse)
 def create_scan(request: ScanRequest, db: Session = Depends(get_db)):
+    """Scan one live endpoint now."""
     try:
-        result = scan_endpoint(
-            name=request.name or request.host,
-            host=request.host,
-            port=request.port,
-        )
-    except Exception as exc:
+        return scan_one_endpoint(db, request.name or request.host, request.host, request.port)
+    except Exception as exc:  # unexpected scanner crash -> HTTP 500 with reason
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    scan = save_scan(db, result)
-    result["id"] = scan.id
-    result["scanned_at"] = scan.scanned_at
 
-    write_scan_json(result)
+@router.post("/run")
+def run_scan(endpoints: bool = True, files: bool = True, db: Session = Depends(get_db)):
+    """Scan all enabled YAML targets and all files in CERT_FOLDER.
 
-    if result["status"] in {"warning", "critical", "expired"}:
-        message = (
-            f"Certificate alert: {result['host']}:{result['port']} | "
-            f"status={result['status']} | days_remaining={result['days_remaining']} | "
-            f"expiry={result['not_after']}"
-        )
-        send_teams_alert("SSL Certificate Expiry Alert", message)
-
-    return scan
+    Used by the dashboard "Scan now" button. ?endpoints=false skips live scans.
+    """
+    summary = run_full_scan(db, include_endpoints=endpoints, include_files=files)
+    return {"count": summary["count"], "results": [ScanResponse.model_validate(r) for r in summary["results"]]}
 
 
 @router.post("/configured")
 def scan_configured_targets(db: Session = Depends(get_db)):
-    from pathlib import Path
-    import yaml
-
-    path = Path(settings.targets_file)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"Targets file not found: {path}")
-
-    config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    targets = [t for t in config.get("targets", []) if t.get("enabled", True)]
-
-    results = []
-    for target in targets:
-        result = scan_endpoint(
-            name=target.get("name", target["host"]),
-            host=target["host"],
-            port=int(target.get("port", 443)),
-        )
-        scan = save_scan(db, result)
-        result["id"] = scan.id
-        result["scanned_at"] = scan.scanned_at
-        write_scan_json(result)
-        results.append(result)
-
-    from src.reporting.json_export import write_latest_json
-    write_latest_json(results)
-
-    return {"count": len(results), "results": results}
+    """Older name kept for compatibility: scan the YAML endpoints only."""
+    return run_scan(endpoints=True, files=False, db=db)

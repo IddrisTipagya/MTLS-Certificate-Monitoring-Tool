@@ -1,5 +1,7 @@
+"""Request/response models for the API (validated by Pydantic)."""
 from datetime import datetime
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ScanRequest(BaseModel):
@@ -9,9 +11,14 @@ class ScanRequest(BaseModel):
 
 
 class ScanResponse(BaseModel):
+    """One scan result. Built from a result dict or a ScanResult DB row."""
+
+    model_config = ConfigDict(from_attributes=True)  # allow ORM objects
+
     id: int
-    host: str
-    port: int
+    source: str = "endpoint"  # "endpoint" or "file"
+    host: str  # hostname, or file path for files
+    port: int  # 0 for files
     status: str
     days_remaining: int | None
     not_after: datetime | None

@@ -1,3 +1,4 @@
+"""API tests. The scanner is mocked, so no network is used."""
 from unittest.mock import patch
 
 
@@ -7,10 +8,11 @@ def test_health(client):
     assert "status" in response.json()
 
 
-@patch("src.api.routes.scan.scan_endpoint")
+@patch("src.services.scan_service.scan_endpoint")
 def test_scan_endpoint(mock_scan, client):
     mock_scan.return_value = {
         "name": "Test",
+        "source": "endpoint",
         "host": "example.com",
         "port": 443,
         "status": "healthy",
@@ -36,9 +38,17 @@ def test_scan_endpoint(mock_scan, client):
 
     assert response.status_code == 200
     assert response.json()["host"] == "example.com"
+    assert response.json()["source"] == "endpoint"
 
 
 def test_latest_empty(client):
     response = client.get("/api/v1/certificates/latest")
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_run_full_scan_without_endpoints(client):
+    """POST /scans/run?endpoints=false scans only the cert folder (no network)."""
+    response = client.post("/api/v1/scans/run", params={"endpoints": "false"})
+    assert response.status_code == 200
+    assert response.json()["count"] == len(response.json()["results"])

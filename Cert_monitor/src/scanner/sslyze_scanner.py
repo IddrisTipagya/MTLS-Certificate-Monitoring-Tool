@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+"""Scan a live TLS endpoint with SSLyze and return the common result dict."""
 from typing import Any
 
 from sslyze import (
@@ -12,10 +12,9 @@ from sslyze import (
 
 from src.config.settings import get_settings
 from src.scanner.certificate_parser import parse_certificate
+from src.scanner.result import SOURCE_ENDPOINT, empty_result
 
-
-settings = get_settings()
-
+# Checks SSLyze runs on each server: certificate + TLS versions + known vulns.
 SCAN_COMMANDS = {
     ScanCommand.CERTIFICATE_INFO,
     ScanCommand.TLS_1_0_CIPHER_SUITES,
@@ -32,10 +31,12 @@ SCAN_COMMANDS = {
 
 
 def _attempt_completed(attempt) -> bool:
+    """True if an SSLyze check finished and produced a result."""
     return attempt is not None and attempt.status == ScanCommandAttemptStatusEnum.COMPLETED and attempt.result is not None
 
 
 def _tls_support(scan_result) -> list[str]:
+    """List TLS versions where the server accepted at least one cipher."""
     checks = [
         ("TLSv1.0", scan_result.tls_1_0_cipher_suites),
         ("TLSv1.1", scan_result.tls_1_1_cipher_suites),
@@ -50,6 +51,7 @@ def _tls_support(scan_result) -> list[str]:
 
 
 def _security_findings(scan_result) -> list[str]:
+    """Human-readable list of weaknesses SSLyze found."""
     findings = []
 
     if _attempt_completed(scan_result.tls_compression) and scan_result.tls_compression.result.supports_compression:
@@ -80,39 +82,28 @@ def _security_findings(scan_result) -> list[str]:
 
 
 def scan_endpoint(name: str, host: str, port: int = 443) -> dict[str, Any]:
-    request = ServerScanRequest(
-        server_location=ServerNetworkLocation(hostname=host, port=port),
-        scan_commands=SCAN_COMMANDS,
-    )
+    """Scan host:port and return the common result dict (see scanner/result.py).
+
+    Never raises for a bad host: it returns status "error" plus error_message.
+    """
+    settings = get_settings()
+    output = empty_result(name, host, port, SOURCE_ENDPOINT)
+
+    try:
+        # SSLyze resolves DNS here and raises if the name does not exist.
+        location = ServerNetworkLocation(hostname=host, port=port)
+    except Exception as exc:  # e.g. ServerHostnameCouldNotBeResolved
+        output["error_message"] = f"{type(exc).__name__}: {exc}"
+        return output  # one bad host must not stop a batch scan
+
+    request = ServerScanRequest(server_location=location, scan_commands=SCAN_COMMANDS)
 
     scanner = Scanner(
         per_server_concurrent_connections_limit=5,
         concurrent_server_scans_limit=10,
     )
     scanner.queue_scans([request])
-
-    result = next(scanner.get_results())
-    now = datetime.now(timezone.utc)
-
-    output = {
-        "name": name or host,
-        "host": host,
-        "port": port,
-        "scanned_at": now,
-        "status": "error",
-        "not_before": None,
-        "not_after": None,
-        "days_remaining": None,
-        "issuer": None,
-        "subject": None,
-        "serial_number": None,
-        "fingerprint_sha256": None,
-        "san_names": [],
-        "supported_tls_versions": [],
-        "security_findings": [],
-        "error_message": None,
-        "raw_result": None,
-    }
+    result = next(scanner.get_results())  # one request -> one result
 
     if result.scan_status == ServerScanStatusEnum.ERROR_NO_CONNECTIVITY:
         output["error_message"] = str(result.connectivity_error_trace)
@@ -126,21 +117,21 @@ def scan_endpoint(name: str, host: str, port: int = 443) -> dict[str, Any]:
     cert_attempt = scan_result.certificate_info
 
     if _attempt_completed(cert_attempt):
-        cert = parse_certificate(
-            cert_attempt.result.certificate_deployments[0],
-            settings.warning_days,
-            settings.critical_days,
+        # Adds expiry, subject, issuer, SANs, fingerprint and status.
+        output.update(
+            parse_certificate(
+                cert_attempt.result.certificate_deployments[0],
+                settings.warning_days,
+                settings.critical_days,
+            )
         )
-        output.update(cert)
+    else:
+        output["error_message"] = "Certificate check did not complete."
 
     output["supported_tls_versions"] = _tls_support(scan_result)
     output["security_findings"] = _security_findings(scan_result)
 
-    if output["status"] == "error" and output["not_after"] is not None:
-        output["status"] = "healthy"
-
-    # Keep the normalized JSON small and dashboard-friendly.
-    # The full SSLyze object can be exported separately later if required.
+    # Small summary only. The full SSLyze object is large and not JSON-friendly.
     output["raw_result"] = {
         "server": host,
         "port": port,

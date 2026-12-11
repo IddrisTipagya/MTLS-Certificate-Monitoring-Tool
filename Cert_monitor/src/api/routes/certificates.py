@@ -12,6 +12,7 @@ def to_response(scan):
         "id": scan.id,
         "host": scan.host,
         "port": scan.port,
+        "source": scan.source,
         "status": scan.status,
         "days_remaining": scan.days_remaining,
         "not_after": scan.not_after,

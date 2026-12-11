@@ -1,3 +1,4 @@
+"""Read/write helpers for scan results."""
 from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,12 +24,14 @@ def get_or_create_target(db: Session, name: str, host: str, port: int) -> Monito
 
 
 def save_scan(db: Session, data: dict) -> ScanResult:
+    """Store one common-format result dict as a new ScanResult row."""
     target = get_or_create_target(db, data["name"], data["host"], data["port"])
 
     scan = ScanResult(
         target_id=target.id,
         host=data["host"],
         port=data["port"],
+        source=data.get("source", "endpoint"),
         status=data["status"],
         not_before=data.get("not_before"),
         not_after=data.get("not_after"),

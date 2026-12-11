@@ -1,3 +1,4 @@
+"""Database tables (SQLAlchemy ORM). Works on SQLite and MySQL."""
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, ForeignKey, JSON
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -12,6 +13,7 @@ class Base(DeclarativeBase):
 
 
 class MonitoredTarget(Base):
+    """One thing we monitor: an endpoint (host:port) or a certificate file."""
     __tablename__ = "monitored_targets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -25,12 +27,15 @@ class MonitoredTarget(Base):
 
 
 class ScanResult(Base):
+    """One scan of one target. A new row is added on every scan (history)."""
     __tablename__ = "scan_results"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     target_id: Mapped[int | None] = mapped_column(ForeignKey("monitored_targets.id"), nullable=True, index=True)
     host: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    port: Mapped[int] = mapped_column(Integer, nullable=False)
+    port: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 for files
+    # "endpoint" (live TLS server) or "file" (certificate file; host = file path)
+    source: Mapped[str] = mapped_column(String(20), default="endpoint", nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
 
     not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -54,6 +59,7 @@ class ScanResult(Base):
 
 
 class AlertHistory(Base):
+    """Log of alerts sent (reserved for future use)."""
     __tablename__ = "alert_history"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
