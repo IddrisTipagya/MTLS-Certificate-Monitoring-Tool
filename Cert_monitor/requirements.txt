@@ -28,13 +28,8 @@ python-dotenv
 # =========================
 # HTTP / API
 # =========================
-requests
+requests  # also used for Teams Workflows alerts
 httpx
-
-# =========================
-# Microsoft Teams Alerts
-# =========================
-pymsteams
 
 # =========================
 # Reporting
