@@ -1,0 +1,17 @@
+# Endpoints (live TLS servers) to scan.
+# Each target: name (optional, defaults to host), host, port (default 443),
+# enabled (default true). Disabled targets are skipped.
+
+targets:
+
+  # Public demo endpoint, safe to scan.
+  - name: Example
+    host: example.com
+    port: 443
+    enabled: true
+
+  # How to add another endpoint (remove the # to use it):
+  # - name: My Service
+  #   host: demo.example.test
+  #   port: 8443
+  #   enabled: false
