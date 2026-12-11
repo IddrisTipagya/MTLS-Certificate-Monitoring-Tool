@@ -1,10 +1,22 @@
+# --- Secrets: never commit these ---
 .env
+*.key
+*.p12
+*.pfx
+*.jks
+
+# --- Python / tooling ---
 .venv/
 __pycache__/
-.pytest_cache/
 *.pyc
-reports/json/*
+.pytest_cache/
+
+# --- Generated output (re-created on every scan) ---
+reports/
 logs/*
-!reports/json/.gitkeep
 !logs/.gitkeep
+data/
+*.db
+
+# --- macOS ---
 .DS_Store

@@ -1,0 +1,10 @@
+# Repo-level ignores (project rules live in Cert_monitor/.gitignore)
+.DS_Store
+.pytest_cache/
+__pycache__/
+.env
+.venv/
+*.key
+*.p12
+*.pfx
+*.jks
