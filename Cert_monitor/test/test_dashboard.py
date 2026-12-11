@@ -113,3 +113,21 @@ def test_scan_now_without_endpoints(mock_folder, client):
     # The new result shows up in the dashboard data.
     summary = client.get(f"{PREFIX}/certificates/summary").json()
     assert summary["by_status"]["warning"] == 1
+
+
+def test_bundle_certs_are_all_shown(client, tmp_path):
+    """Regression: both certs of a 2-cert PEM bundle must appear on the dashboard."""
+    from unittest.mock import patch
+
+    from scripts.generate_sample_certs import generate_sample_certs
+
+    generate_sample_certs(tmp_path)  # fresh fake certs, including bundle.pem
+    with patch("src.services.scan_service.get_settings") as fake_settings:
+        fake_settings.return_value.cert_folder = str(tmp_path)
+        fake_settings.return_value.targets_file = str(tmp_path / "none.yaml")
+        scan = client.post("/api/v1/scans/run", params={"endpoints": "false"}).json()
+
+    summary = client.get("/api/v1/certificates/summary").json()
+    assert summary["total"] == scan["count"]  # nothing hidden by de-duplication
+    hosts = [r["host"] for r in client.get("/api/v1/certificates/current").json()]
+    assert sum(h.endswith(("bundle.pem#1", "bundle.pem#2")) for h in hosts) == 2

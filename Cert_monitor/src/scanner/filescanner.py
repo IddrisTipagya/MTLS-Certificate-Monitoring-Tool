@@ -75,7 +75,10 @@ def scan_certificate_file(path: Path) -> list[dict[str, Any]]:
     for index, cert in enumerate(certs, start=1):
         # Bundles get "#1", "#2", ... so each certificate has its own name.
         name = f"{path.name}#{index}" if len(certs) > 1 else path.name
-        result = empty_result(name, host, port=0, source=SOURCE_FILE)
+        # The dashboard groups results by host, so each cert in a bundle needs
+        # its own host too. Otherwise one cert would hide the others.
+        cert_host = f"{host}#{index}" if len(certs) > 1 else host
+        result = empty_result(name, cert_host, port=0, source=SOURCE_FILE)
         try:
             # Fill in expiry, subject, issuer, fingerprint, SANs and status.
             result.update(parse_x509(cert, settings.warning_days, settings.critical_days))
