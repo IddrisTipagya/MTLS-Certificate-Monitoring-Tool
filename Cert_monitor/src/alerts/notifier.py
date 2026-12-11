@@ -8,11 +8,16 @@ from typing import Any, Callable
 
 from src.alerts.email_alert import send_email_alert
 from src.alerts.teams_alert import send_teams_alert
+from src.config.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Only these statuses cause an alert. "healthy" and "error" do not.
+# Statuses that CAN cause an alert. Which ones actually do is set by
+# ALERT_STATUSES in .env (default: critical,expired).
 ALERT_STATUSES = {"warning", "critical", "expired"}
+
+# Order used for the scan summary in the email report.
+SUMMARY_ORDER = ("expired", "critical", "warning", "healthy", "error")
 
 # Lower number = worse. Used to put the worst certificates first.
 _SEVERITY_ORDER = {"expired": 0, "critical": 1, "warning": 2}
@@ -37,6 +42,15 @@ def _build_title(results: list[dict]) -> str:
     return "Certificate expiry alert: " + ", ".join(parts)
 
 
+def scan_summary(results: list[dict]) -> dict[str, int]:
+    """Count every status in the whole scan, e.g. {"expired": 1, ..., "error": 0}."""
+    counts = {status: 0 for status in SUMMARY_ORDER}
+    for result in results:
+        status = result.get("status", "error")
+        counts[status if status in counts else "error"] += 1
+    return counts
+
+
 def _safe_send(channel: str, send: Callable[[], str]) -> dict[str, Any]:
     """Run one channel. If it crashes, log it and mark it "failed" so the other channel still runs."""
     try:
@@ -48,13 +62,15 @@ def _safe_send(channel: str, send: Callable[[], str]) -> dict[str, Any]:
 
 
 def send_alerts(results: list[dict]) -> list[dict]:
-    """Alert on warning/critical/expired results.
+    """Send one alert/report per channel for the results that need attention.
 
+    "Need attention" = status listed in ALERT_STATUSES (default critical, expired).
     Returns one entry per channel, e.g. [{"channel": "teams", "status": "sent"}, ...].
     Returns [] when nothing needs an alert.
     """
-    # Keep only the results that need attention.
-    to_alert = [r for r in results if r.get("status") in ALERT_STATUSES]
+    # Only statuses that are both allowed and switched on in the settings.
+    wanted = ALERT_STATUSES & get_settings().alert_status_set
+    to_alert = [r for r in results if r.get("status") in wanted]
     if not to_alert:
         return []  # nothing to send
 
@@ -64,7 +80,8 @@ def send_alerts(results: list[dict]) -> list[dict]:
     # Send to both channels, each one protected from the other's errors.
     outcome = [
         _safe_send("teams", lambda: send_teams_alert(title, to_alert)),
-        _safe_send("email", lambda: send_email_alert(title, to_alert)),
+        # The email is a report: whole-scan summary + details of urgent certs.
+        _safe_send("email", lambda: send_email_alert(title, to_alert, summary=scan_summary(results))),
     ]
 
     if any(item["status"] == "dry-run" for item in outcome):

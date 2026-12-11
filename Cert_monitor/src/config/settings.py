@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     # Alerts. Dry-run is ON by default: alerts are printed, not sent.
     alert_dry_run: bool = True
+    # Which statuses trigger an alert/report (comma-separated).
+    # Default: only the urgent ones. Add "warning" to be told earlier.
+    alert_statuses: str = "critical,expired"
     teams_webhook_url: str = ""  # Power Automate Workflows webhook URL
 
     smtp_host: str = ""
@@ -55,6 +58,11 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_to: str = ""  # comma-separated list
+
+    @property
+    def alert_status_set(self) -> set[str]:
+        """ALERT_STATUSES as a set, e.g. {"critical", "expired"}."""
+        return {x.strip().lower() for x in self.alert_statuses.split(",") if x.strip()}
 
     @property
     def cors_origins(self) -> list[str]:

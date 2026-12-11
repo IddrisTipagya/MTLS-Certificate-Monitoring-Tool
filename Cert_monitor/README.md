@@ -57,9 +57,9 @@ python scripts/generate_sample_certs.py
 ```
 
 The last command creates fresh fake certificates in `sample_certs/`. Expiry
-dates are relative to today, so run it again before a demo.
+dates are relative to 11th December so I'll need to run it before demo.
 
-`.env` holds your own settings and secrets. It is in `.gitignore` and is never committed.
+`.env` holds the settings and secrets. It is in `.gitignore` and is never committed.
 
 ## Run
 
@@ -83,7 +83,7 @@ Change them with `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in `.env`.
 - `/api/v1/health` stays open, so Docker and monitoring tools can check it.
 
 On the dashboard, **Scan now** scans all certificate files in `CERT_FOLDER`.
-If **Include live endpoints** is checked, it also scans the enabled targets in
+If **Include live endpoints** button is checked, it also scans the enabled targets in
 `config/targets.yaml` over the internet. The box is off by default, so the
 demo works offline.
 
@@ -118,15 +118,56 @@ Settings come from `.env` (see `.env.example`). Real environment variables win o
 | `SESSION_SECRET` | Key that signs the login cookie. Empty: a random key each start (users log in again after a restart) |
 | `SESSION_HOURS` | How long a login lasts (default 8) |
 | `ALERT_DRY_RUN` | `true` (default): print alerts to the console, send nothing |
+| `ALERT_STATUSES` | Statuses that trigger an alert, comma-separated (default `critical,expired`) |
 | `TEAMS_WEBHOOK_URL` | Power Automate Workflows webhook URL |
 | `SMTP_HOST`, `SMTP_PORT` | Mail server (STARTTLS, port 587 by default) |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Mail login |
 | `SMTP_FROM`, `SMTP_TO` | Sender, and comma-separated recipients |
 
-**Alerts.** Only warning, critical and expired results cause an alert. One
-Teams message and one email are sent per scan, not one per certificate. With
-`ALERT_DRY_RUN=true` the alert is printed with a `[DRY-RUN]` banner. Set it to
-`false` to really send.
+**Alerts.** After every scan (the **Scan now** button, the API, or a future
+scheduler), the app checks the results. If any result has a status in
+`ALERT_STATUSES` (default: `critical,expired`), it sends **one** Teams message
+and **one** email report for the whole scan, not one per certificate. If no
+certificate is critical or expired, nothing is sent. Add `warning` to the list
+to be told earlier.
+
+With `ALERT_DRY_RUN=true` the alert is printed with a `[DRY-RUN]` banner. Set it
+to `false` to really send. An empty channel (no webhook URL, no SMTP settings)
+is skipped.
+
+**Email report.** The email has:
+
+- a summary of the whole scan, e.g. `8 scanned: 1 expired, 1 critical, 1 warning, 4 healthy, 1 error`
+- a table of the certificates that need attention, worst first: status, name,
+  location (host:port or file path), days left, expiry date
+
+It is sent as HTML (for Gmail, Outlook) with a plain-text copy.
+
+**Email with Gmail.** Gmail does not accept your normal password from apps.
+Use an App Password:
+
+1. Turn on 2-Step Verification for your Google account.
+2. Create an App Password at https://myaccount.google.com/apppasswords
+   (Google shows 16 letters).
+3. Put these values in `.env` (use your own address):
+
+```bash
+ALERT_DRY_RUN=false
+ALERT_STATUSES=critical,expired
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=you@gmail.com
+SMTP_PASSWORD=your16letterapppassword
+SMTP_FROM=you@gmail.com
+SMTP_TO=you@gmail.com
+```
+
+4. Start the app, log in, and click **Scan now**. The sample certificates
+   include one critical and one expired certificate, so a report is sent
+   straight away. If it fails, the server log shows the error type (for
+   example `SMTPAuthenticationError` = wrong App Password).
+
+`SMTP_TO` can hold several addresses, separated by commas.
 
 **Teams.** Microsoft retired the old Office 365 connector webhooks. Instead:
 

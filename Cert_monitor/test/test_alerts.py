@@ -56,7 +56,7 @@ def use_settings(monkeypatch):
 
     def _apply(**overrides):
         settings = fake_settings(**overrides)
-        for module in (teams_alert, email_alert):
+        for module in (teams_alert, email_alert, notifier):
             monkeypatch.setattr(module, "get_settings", lambda: settings)
         return settings
 
@@ -179,7 +179,7 @@ def test_build_email_has_headers_and_results(use_settings):
     assert email["Subject"] == "Subject line"
     assert email["From"] == "alerts@example.test"
     assert email["To"] == "ops@example.test, sec@example.test"
-    body = email.get_content()
+    body = email.get_body(preferencelist=("plain",)).get_content()  # plain-text part
     assert "api" in body and "EXPIRED" in body and "app.example.test:443" in body
     assert "/c/f.pem" in body and "WARNING" in body and "2027-01-15" in body
 
@@ -265,8 +265,9 @@ def test_notifier_ignores_healthy_and_error_results(channels):
     email.assert_not_called()
 
 
-def test_notifier_sorts_worst_first_and_calls_each_channel_once(channels):
+def test_notifier_sorts_worst_first_and_calls_each_channel_once(channels, use_settings):
     teams, email = channels
+    use_settings(alert_statuses="warning,critical,expired")  # include warnings here
     results = [
         make_result("w-late", "warning", 25),
         make_result("healthy", "healthy", 300),
@@ -284,6 +285,38 @@ def test_notifier_sorts_worst_first_and_calls_each_channel_once(channels):
     assert [r["name"] for r in sent] == ["exp", "crit2", "crit", "w-soon", "w-late"]
     assert title == "Certificate expiry alert: 1 expired, 2 critical, 2 warning"
     assert email.call_args.args == (title, sent)
+    # The email also gets the whole-scan summary (all 6 results counted).
+    assert email.call_args.kwargs["summary"] == {
+        "expired": 1, "critical": 2, "warning": 2, "healthy": 1, "error": 0,
+    }
+
+
+def test_notifier_default_reports_only_critical_and_expired(channels, use_settings):
+    """Default ALERT_STATUSES=critical,expired: warnings alone send nothing."""
+    teams, email = channels
+    use_settings()  # defaults
+    assert notifier.send_alerts([make_result("w", "warning", 20)]) == []
+    email.assert_not_called()
+
+    notifier.send_alerts([make_result("w", "warning", 20), make_result("c", "critical", 5)])
+    title, sent = email.call_args.args
+    assert [r["name"] for r in sent] == ["c"]  # warning is counted in the summary only
+    assert title == "Certificate expiry alert: 1 critical"
+    assert email.call_args.kwargs["summary"]["warning"] == 1
+
+
+def test_report_email_has_summary_and_safe_html(use_settings):
+    use_settings(**SMTP_CONFIG)
+    evil = make_result("<script>alert(1)</script>", "expired", -2)
+    summary = {"expired": 1, "critical": 0, "warning": 0, "healthy": 7, "error": 0}
+    email = email_alert.build_email("Report", [evil], summary=summary)
+
+    plain = email.get_body(preferencelist=("plain",)).get_content()
+    html_part = email.get_body(preferencelist=("html",)).get_content()
+    assert "8 scanned: 1 expired, 0 critical, 0 warning, 7 healthy, 0 error" in plain
+    assert "8 scanned" in html_part and "<table" in html_part
+    assert "<script>" not in html_part  # certificate data is escaped
+    assert "&lt;script&gt;" in html_part
 
 
 def test_notifier_one_channel_crashing_does_not_stop_the_other(channels):
