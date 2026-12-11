@@ -6,6 +6,9 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      # The app defaults to SQLite. In Docker, use the MySQL service below.
+      DATABASE_URL: mysql+pymysql://ssl_monitor:change_me@mysql:3306/ssl_monitor
     depends_on:
       mysql:
         condition: service_healthy
