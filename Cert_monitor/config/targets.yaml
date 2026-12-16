@@ -1,17 +1,63 @@
 # Endpoints (live TLS servers) to scan.
 # Each target: name (optional, defaults to host), host, port (default 443),
 # enabled (default true). Disabled targets are skipped.
+#
+# All hosts below are PUBLIC test or demo services, safe to scan.
+# Only ports where TLS starts immediately work (HTTPS 443, SMTPS 465,
+# IMAPS 993, POP3S 995, ...). STARTTLS ports such as 587 or 25 do not work yet.
 
 targets:
 
-  # Public demo endpoint, safe to scan.
+  # --- HTTPS (port 443) ---
   - name: Example
     host: example.com
     port: 443
     enabled: true
 
+  # --- Non-standard HTTPS ports (badssl.com test servers) ---
+  # Accepts ONLY TLS 1.2: shows the "TLS versions" check.
+  - name: BadSSL TLS 1.2 only
+    host: tls-v1-2.badssl.com
+    port: 1012
+    enabled: true
+
+  # Accepts ONLY the old TLS 1.0 protocol (an outdated, weak setup).
+  - name: BadSSL TLS 1.0 only
+    host: tls-v1-0.badssl.com
+    port: 1010
+    enabled: true
+
+  # --- Mail servers (TLS on their own ports) ---
+  - name: Gmail SMTPS
+    host: smtp.gmail.com
+    port: 465
+    enabled: true
+
+  - name: Gmail IMAPS
+    host: imap.gmail.com
+    port: 993
+    enabled: true
+
+  - name: Gmail POP3S
+    host: pop.gmail.com
+    port: 995
+    enabled: true
+
+  # --- Slow targets (about 5 minutes each): enable for a live "expired" demo ---
+  # Certificate expired in 2015: shows status "expired" from a live server.
+  - name: BadSSL expired
+    host: expired.badssl.com
+    port: 443
+    enabled: false
+
+  # Self-signed: shows "healthy". The tool checks EXPIRY, not trust.
+  - name: BadSSL self-signed
+    host: self-signed.badssl.com
+    port: 443
+    enabled: false
+
   # How to add another endpoint (remove the # to use it):
   # - name: My Service
   #   host: demo.example.test
   #   port: 8443
-  #   enabled: false
+  #   enabled: true
