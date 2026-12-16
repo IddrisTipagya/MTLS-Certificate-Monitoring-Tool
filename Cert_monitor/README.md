@@ -85,7 +85,8 @@ Change them with `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in `.env`.
 On the dashboard, **Scan now** scans all certificate files in `CERT_FOLDER`.
 If **Include live endpoints** button is checked, it also scans the enabled targets in
 `config/targets.yaml` over the internet. The box is off by default, so the
-demo works offline.
+demo works offline. Endpoints are scanned in parallel, so a full live scan
+takes about as long as the slowest target (about 1 minute for the demo list).
 
 Main API endpoints (prefix `API_PREFIX`, default `/api/v1`):
 
@@ -113,6 +114,7 @@ Settings come from `.env` (see `.env.example`). Real environment variables win o
 | `CRITICAL_DAYS` | Critical at this many days or less (default 15) |
 | `TARGETS_FILE` | YAML file with live endpoints |
 | `CERT_FOLDER` | Folder with certificate files |
+| `SCAN_WORKERS` | How many endpoints are scanned at the same time (default 8) |
 | `JSON_OUTPUT_DIR` | Where JSON results are written (`latest_scans.json` + one file per target) |
 | `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD` | Login for the dashboard and API (demo: `admin` / `admin123`) |
 | `SESSION_SECRET` | Key that signs the login cookie. Empty: a random key each start (users log in again after a restart) |

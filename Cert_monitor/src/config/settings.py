@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
-    app_name: str = "SSL/TLS Certificate Monitoring Tool"
+    app_name: str = "Certificate Monitoring"
 
     # SQLite by default, so a demo needs no database server.
     # For MySQL set DATABASE_URL=mysql+pymysql://user:pass@host:3306/db
@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Status thresholds: <= critical_days -> critical, <= warning_days -> warning
     warning_days: int = 30
     critical_days: int = 15
+
+    # How many endpoints are scanned at the same time.
+    scan_workers: int = 8
 
     targets_file: str = str(BASE_DIR / "config" / "targets.yaml")  # live endpoints
     cert_folder: str = str(BASE_DIR / "sample_certs")  # certificate files
