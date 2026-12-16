@@ -57,8 +57,9 @@ cp .env.example .env
 python scripts/generate_sample_certs.py
 ```
 
-The last command creates fresh fake certificates in `sample_certs/`. Expiry
-dates are relative to 11th December so I'll need to run it before demo.
+The last command creates fresh fake certificates in `sample_certs/`. Their
+expiry dates count from the day they are made, so run it again before a demo
+(see [Demo procedure](#demo-procedure)).
 
 `.env` holds the settings and secrets. It is in `.gitignore` and is never committed.
 
@@ -130,6 +131,61 @@ Main API endpoints (prefix `API_PREFIX`, default `/api/v1`):
 | `GET /api/v1/certificates/summary` | Count per status, thresholds and last scan time |
 | `GET /api/v1/certificates/latest?limit=50` | Most recent scan results |
 | `GET /api/v1/certificates/expiring?days=30` | Results that expire within N days |
+
+## Demo procedure
+
+Steps for a live demo. Run every command from the `Cert_monitor` folder.
+
+**Before the day**
+
+1. Activate the environment and refresh the sample certificates. Their
+   expiry dates count from the day they are made, so make them again shortly
+   before the demo:
+   ```bash
+   source .venv/bin/activate
+   python scripts/generate_sample_certs.py
+   ```
+2. Check `.env`:
+   - `ALERT_DRY_RUN=false` and the `SMTP_*` lines filled in, to send the real
+     email report. Use `true` to only print the report in the terminal.
+   - `ALERT_STATUSES=critical,expired` (what the email report lists).
+3. Optional: start from an empty history by deleting the old database
+   (`rm data/cert_monitor.db`). It is created again on start.
+4. Run the tests once: `python -m pytest -q` (all should pass).
+
+**During the demo**
+
+1. Start the app:
+   ```bash
+   uvicorn src.api.main:app --reload
+   ```
+2. Open http://localhost:8000 and log in with `admin` / `admin123`.
+3. The dashboard shows the last saved results, then starts a scan by itself.
+   With **Live endpoints** checked it takes about 1 minute (seconds counter
+   on the button). For a demo without internet, uncheck **Live endpoints**
+   while rehearsing: the browser remembers it, so the automatic scan then
+   checks only the files (about 1 second).
+4. Points to show:
+   - The headline ("2 certificates need attention") and the status bar.
+   - Filter buttons: click **Expired** or **Critical**.
+   - The table: `expired.der` (expired), `critical.cer` (critical),
+     `warning.crt` (warning), healthy files, the two certificates inside
+     `bundle.pem`, the `not_a_cert.pem` error, and the live endpoints on
+     different ports (443, 465, 993, 995, 1010, 1012).
+   - The email report in the inbox: one email listing the critical and
+     expired certificates.
+   - API docs at http://localhost:8000/docs.
+5. Stop the app with `Ctrl+C`.
+
+**If something goes wrong**
+
+| Problem | Fix |
+|---|---|
+| Port 8000 already in use | `uvicorn src.api.main:app --port 8001` and open that port |
+| Live endpoints show `error` | No internet or the site is down. Uncheck **Live endpoints**, scan again |
+| No email arrives | Check spam; check `SMTP_PASSWORD` is the 16-character Gmail App Password; the terminal shows the reason |
+| Wrong days left on sample files | Run `python scripts/generate_sample_certs.py` again, then **Scan now** |
+| Page has no styling | `src/api/static/assets/app.css` is missing: `npm install && npm run build:css` |
 
 ## Configuration
 
@@ -238,10 +294,24 @@ The file scanner tests generate their own fake certificates.
   is HMAC-signed, so it cannot be changed or faked. `admin123` is a demo
   password only. The app logs a warning at start while it is still in use.
 
-## Known limits and next steps
+## Future work
 
-- No scheduler yet. `src/scheduler/` is empty, so scans run only on demand
-  (when the dashboard opens, the Scan now button, or the API).
+- **Scheduler with Cronhub.** Scans now run only on demand (when the
+  dashboard opens, the Scan now button, or the API). Cronhub will run the
+  scan on a schedule and send the email report without opening the dashboard.
+- **Certificate details page or popup.** Click a row to see everything needed
+  to renew it: subject, all SAN names, issuer, serial number, SHA-256
+  fingerprint, key type and size, valid from/to, TLS versions, and where the
+  certificate is used (host and port, or file path).
+- **Renewal help.** A "Renewal pack" from the details view: a text summary to
+  send to the Wintel team (internal certificates) or to the partner (external
+  certificates), plus either a ready-made Windows `certreq` request file, so
+  the CSR and its private key are created on the server itself, or a CSR made
+  by the tool (the private key is given to the user once and never stored).
+- **Dashboard in React + Tailwind**, if more pages are added.
+
+## Known limits
+
 - `init_db` creates missing tables but does not migrate existing ones. An older
   MySQL database needs the new `source` column added by hand.
 - The `AlertHistory` table exists but is not used yet.
