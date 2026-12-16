@@ -11,3 +11,4 @@ data/
 reports/
 logs/
 .git
+node_modules/

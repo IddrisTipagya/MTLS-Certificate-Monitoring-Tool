@@ -1,0 +1,14 @@
+{
+  "name": "cert-monitor-dashboard",
+  "private": true,
+  "description": "Build tools for the dashboard CSS only. The Python app does not need Node to run.",
+  "scripts": {
+    "build:css": "tailwindcss -i src/api/static/css/input.css -o src/api/static/assets/app.css --minify",
+    "watch:css": "tailwindcss -i src/api/static/css/input.css -o src/api/static/assets/app.css --watch"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@tailwindcss/cli": "^4.3.5"
+  }
+}

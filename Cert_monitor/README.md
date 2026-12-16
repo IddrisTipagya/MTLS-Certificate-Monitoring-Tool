@@ -38,6 +38,7 @@ cert folder          -> filescanner.py     (.pem .crt .cer .der)
 | `src/reporting/` | JSON export |
 | `src/alerts/` | Teams and email alerts, and the notifier that picks what to send |
 | `src/api/` | FastAPI app, API routes and the dashboard page |
+| `src/api/static/` | `dashboard.html`, `login.html`, Tailwind source (`css/`) and built CSS and fonts (`assets/`) |
 | `src/config/` | Settings read from `.env` |
 | `config/` | `targets.yaml`: the live endpoints to scan |
 | `sample_certs/` | Fake demo certificates (see `sample_certs/README.md`) |
@@ -82,11 +83,40 @@ Change them with `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` in `.env`.
   `curl -u admin:admin123 http://localhost:8000/api/v1/certificates/summary`
 - `/api/v1/health` stays open, so Docker and monitoring tools can check it.
 
-On the dashboard, **Scan now** scans all certificate files in `CERT_FOLDER`.
-If **Include live endpoints** button is checked, it also scans the enabled targets in
-`config/targets.yaml` over the internet. The box is off by default, so the
-demo works offline. Endpoints are scanned in parallel, so a full live scan
-takes about as long as the slowest target (about 1 minute for the demo list).
+### Dashboard
+
+When you open the dashboard, it first shows the last saved results, then
+**starts a new scan by itself**. The scan runs once per browser tab, so
+refreshing the page does not scan again (and does not send another email).
+Logging in again starts a new scan. **Scan now** runs another scan by hand.
+
+Each scan checks all certificate files in `CERT_FOLDER`. If **Live endpoints**
+is checked (the default), it also scans the enabled targets in
+`config/targets.yaml` over the internet. Uncheck it for a demo without
+internet; the browser remembers your choice. Endpoints are scanned in
+parallel, so a full live scan takes about as long as the slowest target
+(about 1 minute for the demo list). A seconds counter shows while it runs.
+
+The page shows a one-line summary (for example "2 certificates need
+attention"), a bar with the share of each status, filter buttons per status,
+and a table sorted by days left (most urgent first).
+
+### Dashboard styling (Tailwind CSS)
+
+The pages use [Tailwind CSS](https://tailwindcss.com) with plain HTML. The
+built stylesheet `src/api/static/assets/app.css` is committed, and the fonts
+(IBM Plex, SIL Open Font License) are stored in `src/api/static/assets/fonts/`.
+So **running the app needs only Python**, and it works offline.
+
+You need Node.js only to change the styling:
+
+```bash
+npm install          # once: installs the Tailwind CLI
+npm run build:css    # rebuild assets/app.css after editing the HTML or css/input.css
+npm run watch:css    # or: rebuild on every save while you work
+```
+
+Colors and fonts are set in `src/api/static/css/input.css` (`@theme`).
 
 Main API endpoints (prefix `API_PREFIX`, default `/api/v1`):
 
@@ -211,7 +241,7 @@ The file scanner tests generate their own fake certificates.
 ## Known limits and next steps
 
 - No scheduler yet. `src/scheduler/` is empty, so scans run only on demand
-  (dashboard button or API).
+  (when the dashboard opens, the Scan now button, or the API).
 - `init_db` creates missing tables but does not migrate existing ones. An older
   MySQL database needs the new `source` column added by hand.
 - The `AlertHistory` table exists but is not used yet.

@@ -20,3 +20,6 @@ data/
 
 # --- macOS ---
 .DS_Store
+
+# --- Node (only used to build the dashboard CSS) ---
+node_modules/

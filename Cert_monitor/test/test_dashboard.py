@@ -45,6 +45,24 @@ def test_dashboard_page(client):
     assert "__API_PREFIX__" not in response.text  # placeholder was replaced
     assert "__APP_NAME__" not in response.text
     assert f'"{PREFIX}"' in response.text  # the real prefix is in the JS
+    assert 'href="/assets/app.css"' in response.text  # Tailwind stylesheet linked
+    assert "autoScanDone" in response.text  # scan starts by itself when the page opens
+
+
+def test_stylesheet_and_fonts_are_served_without_login(anon_client):
+    # The login page needs the CSS before anyone is logged in.
+    css = anon_client.get("/assets/app.css")
+    assert css.status_code == 200
+    assert css.headers["content-type"].startswith("text/css")
+    assert "fonts/ibm-plex-sans-latin-400-normal.woff2" in css.text  # local font, no CDN
+    font = anon_client.get("/assets/fonts/ibm-plex-sans-latin-400-normal.woff2")
+    assert font.status_code == 200
+
+
+def test_html_templates_are_not_served_as_static_files(anon_client):
+    # Only the assets folder is public; the raw page templates are not.
+    assert anon_client.get("/assets/dashboard.html").status_code == 404
+    assert anon_client.get("/assets/../dashboard.html").status_code == 404
 
 
 def test_summary_empty(client):

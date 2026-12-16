@@ -4,197 +4,90 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__APP_NAME__</title>
-<style>
-  /* Colors in one place. Status colors are reused by cards, badges and rows. */
-  :root {
-    --bg: #f3f5f8;
-    --panel: #ffffff;
-    --text: #18202b;
-    --muted: #5a6575;
-    --line: #dde2e9;
-    --brand: #1d3557;
-    --healthy: #1e8e3e;
-    --warning: #c77700;
-    --critical: #d9480f;
-    --expired: #9b1c1c;
-    --error: #6b7280;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    /* System fonts only: nothing is downloaded, so it works offline. */
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: 16px;
-    line-height: 1.4;
-  }
-
-  /* Header bar */
-  header {
-    background: var(--brand);
-    color: #fff;
-    padding: 18px 32px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  header h1 { margin: 0; font-size: 1.6rem; font-weight: 650; letter-spacing: .2px; }
-  header .sub { margin-top: 4px; font-size: .95rem; opacity: .85; }
-  .actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-  .actions label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: .95rem; }
-  .actions input[type=checkbox] { width: 18px; height: 18px; }
-  button#scan-btn {
-    background: #fff;
-    color: var(--brand);
-    border: 0;
-    border-radius: 8px;
-    padding: 11px 22px;
-    font-size: 1rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  button#scan-btn:hover:not(:disabled) { background: #e7eef8; }
-  button#logout-btn {
-    padding: 8px 14px; font-size: 14px; background: transparent; color: inherit;
-    border: 1px solid currentColor; border-radius: 6px; cursor: pointer; opacity: .85;
-  }
-  button#logout-btn:hover { opacity: 1; }
-  button#scan-btn:disabled { opacity: .65; cursor: progress; }
-
-  main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 40px; }
-
-  /* Short message after a scan (success or error) */
-  #message { display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 8px; font-weight: 600; }
-  #message.ok { display: block; background: #e6f4ea; color: #145c2a; border: 1px solid #b7dfc2; }
-  #message.fail { display: block; background: #fdecea; color: #8a1c1c; border: 1px solid #f3b8b3; }
-
-  /* Five count cards */
-  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 10px; }
-  .card {
-    background: var(--panel);
-    border-radius: 10px;
-    padding: 16px 20px;
-    border-top: 6px solid var(--c);
-    box-shadow: 0 1px 2px rgba(0,0,0,.06);
-  }
-  .card .label { font-size: .95rem; font-weight: 650; color: var(--c); text-transform: uppercase; letter-spacing: .6px; }
-  .card .count { font-size: 3rem; font-weight: 750; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
-  .card.zero .count { color: #a4adba; }  /* gray out cards with nothing in them */
-
-  .thresholds { color: var(--muted); font-size: .95rem; margin: 6px 0 22px; }
-
-  /* Table of current certificates */
-  .panel { background: var(--panel); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
-  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); background: #fafbfc; white-space: nowrap; }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr { border-left: 5px solid var(--c, transparent); }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  th.num { text-align: right; }
-  td.days { font-size: 1.25rem; font-weight: 700; color: var(--c); }
-  td.nowrap { white-space: nowrap; }
-  .host { font-weight: 600; word-break: break-all; }
-  .detail { color: var(--muted); font-size: .85rem; margin-top: 2px; word-break: break-word; }
-  .badge {
-    display: inline-block;
-    min-width: 84px;
-    text-align: center;
-    padding: 4px 10px;
-    border-radius: 999px;
-    color: #fff;
-    background: var(--c);
-    font-size: .8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-  }
-  .tag {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 1px 7px;
-    border-radius: 4px;
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-size: .72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    vertical-align: middle;
-  }
-  .empty { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 1.15rem; }
-
-  /* Status color variable, used through var(--c) above */
-  .s-healthy  { --c: var(--healthy); }
-  .s-warning  { --c: var(--warning); }
-  .s-critical { --c: var(--critical); }
-  .s-expired  { --c: var(--expired); }
-  .s-error    { --c: var(--error); }
-
-  /* Smaller laptop screens: cards wrap onto more rows */
-  @media (max-width: 900px) {
-    .cards { grid-template-columns: repeat(3, 1fr); }
-    header, main { padding-left: 16px; padding-right: 16px; }
-  }
-  @media (max-width: 560px) {
-    .cards { grid-template-columns: repeat(2, 1fr); }
-  }
-</style>
+<!-- Built by Tailwind (npm run build:css). Served locally, so it works offline. -->
+<link rel="stylesheet" href="/assets/app.css">
 </head>
-<body>
-<header>
-  <div>
-    <h1>__APP_NAME__</h1>
-    <div class="sub">Last scan: <span id="last-scan">never</span></div>
+<body class="min-h-screen bg-paper font-sans text-ink antialiased">
+
+<!-- Top bar: app name, last scan time, scan controls, log out -->
+<header class="border-b border-line bg-surface">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
+    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <span class="font-semibold tracking-tight">__APP_NAME__</span>
+      <span class="text-sm text-muted">Last scan <time id="last-scan" class="font-mono text-ink">never</time></span>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <!-- Remembered in the browser. Turn off for a demo without internet. -->
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-muted">
+        <input type="checkbox" id="include-endpoints" class="size-4 cursor-pointer accent-ink" checked>
+        Live endpoints
+      </label>
+      <button id="scan-btn" type="button" class="btn-primary">Scan now</button>
+      <button id="logout-btn" type="button" class="btn-quiet">Log out</button>
+    </div>
   </div>
-  <div class="actions">
-    <!-- Unchecked by default so a demo works without internet -->
-    <label><input type="checkbox" id="include-endpoints"> Include live endpoints</label>
-    <button id="scan-btn" type="button">Scan now</button>
-    <button id="logout-btn" type="button">Log out</button>
+  <!-- Thin moving line while a scan runs (hidden otherwise) -->
+  <div class="relative h-0.5 overflow-hidden" aria-hidden="true">
+    <div id="scan-progress" class="scan-bar absolute inset-y-0 left-0 hidden w-1/4 bg-ink"></div>
   </div>
 </header>
 
-<main>
-  <div id="message" role="status"></div>
+<main class="mx-auto max-w-7xl px-6 pt-8 pb-16">
 
-  <!-- One card per status. The count is filled in by JavaScript. -->
-  <section class="cards">
-    <div class="card s-healthy"><div class="label">Healthy</div><div class="count" data-status="healthy">0</div></div>
-    <div class="card s-warning"><div class="label">Warning</div><div class="count" data-status="warning">0</div></div>
-    <div class="card s-critical"><div class="label">Critical</div><div class="count" data-status="critical">0</div></div>
-    <div class="card s-expired"><div class="label">Expired</div><div class="count" data-status="expired">0</div></div>
-    <div class="card s-error"><div class="label">Error</div><div class="count" data-status="error">0</div></div>
+  <!-- Plain-language summary, e.g. "2 certificates need attention" -->
+  <section class="mb-6">
+    <h1 id="headline" class="text-2xl font-semibold tracking-tight sm:text-3xl">Loading…</h1>
+    <p id="thresholds" class="mt-1 text-sm text-muted"></p>
+    <!-- Scan progress and results are read out by screen readers too -->
+    <p id="message" role="status" aria-live="polite" class="mt-3 min-h-5 text-sm"></p>
   </section>
-  <div class="thresholds" id="thresholds"></div>
 
-  <section class="panel">
-    <table>
-      <thead>
+  <!-- One bar split by status, so the mix is visible at a glance -->
+  <div id="status-bar" class="mb-3 flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-line" aria-hidden="true"></div>
+
+  <!-- Filter buttons with counts. Filled in by JavaScript. -->
+  <nav id="filters" aria-label="Filter by status" class="mb-4 flex flex-wrap gap-x-1 gap-y-1"></nav>
+
+  <!-- Certificate table -->
+  <div class="overflow-x-auto rounded-sm border border-line bg-surface">
+    <!-- Fixed minimum width: on phones the table scrolls sideways instead of squashing columns. -->
+    <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
+      <thead class="border-b border-line text-xs whitespace-nowrap text-muted">
         <tr>
-          <th>Status</th>
-          <th>Name / Host</th>
-          <th class="num">Port</th>
-          <th class="num">Days left</th>
-          <th>Expires</th>
-          <th>Issuer</th>
-          <th>Last scanned</th>
+          <th scope="col" class="px-4 py-2.5 text-right font-medium">Days left</th>
+          <th scope="col" class="px-4 py-2.5 font-medium">Status</th>
+          <th scope="col" class="px-4 py-2.5 font-medium">Certificate</th>
+          <th scope="col" class="px-4 py-2.5 font-medium">Expires</th>
+          <th scope="col" class="px-4 py-2.5 font-medium">Issuer</th>
+          <th scope="col" class="px-4 py-2.5 font-medium">Checked</th>
         </tr>
       </thead>
-      <tbody id="rows"></tbody>
+      <tbody id="rows" class="divide-y divide-line"></tbody>
     </table>
-  </section>
+  </div>
 </main>
 
 <script>
   // The server replaces this placeholder with the real API prefix (e.g. "/api/v1").
   const API = "__API_PREFIX__";
-  const KNOWN = ["healthy", "warning", "critical", "expired", "error"];
 
-  // Small helper: create an element with optional class and text.
-  // textContent is used everywhere, so data from the server is never run as HTML.
+  // Label and Tailwind classes per status, in the order shown in the filters.
+  // Full class names are written out so Tailwind finds them when it builds the CSS.
+  const STATUS = {
+    expired:  { label: "Expired",  text: "text-expired",  bg: "bg-expired"  },
+    critical: { label: "Critical", text: "text-critical", bg: "bg-critical" },
+    warning:  { label: "Warning",  text: "text-warning",  bg: "bg-warning"  },
+    healthy:  { label: "Healthy",  text: "text-healthy",  bg: "bg-healthy"  },
+    error:    { label: "Error",    text: "text-error",    bg: "bg-error"    },
+  };
+  const AUTO_SCAN_KEY = "autoScanDone";       // sessionStorage: scan once per browser tab
+  const ENDPOINTS_KEY = "includeEndpoints";   // localStorage: remember the checkbox
+
+  let allScans = [];      // latest result per certificate, from the API
+  let activeFilter = "all";
+  let scanning = false;
+
+  // Create an element. textContent is used, so server data is never run as HTML.
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -202,10 +95,8 @@
     return node;
   }
 
-  // Map any status to one of the five known ones (for colors).
-  function statusClass(status) {
-    return "s-" + (KNOWN.includes(status) ? status : "error");
-  }
+  // Unknown statuses are shown as "error".
+  const statusInfo = (status) => STATUS[status] || STATUS.error;
 
   // The API sends UTC times. SQLite drops the "+00:00", so add "Z" when missing.
   function parseDate(value) {
@@ -214,15 +105,13 @@
     const d = new Date(hasZone ? value : value + "Z");
     return isNaN(d) ? null : d;
   }
-
   function formatDate(value) {
     const d = parseDate(value);
-    return d ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "-";
+    return d ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "–";
   }
-
   function formatDateTime(value) {
     const d = parseDate(value);
-    return d ? d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+    return d ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
   }
 
   // Pull the CN (common name) out of a string like "CN=My CA,O=Example".
@@ -232,11 +121,10 @@
     return match ? match[1].replace(/\\(.)/g, "$1") : dn;
   }
 
-  // Fetch JSON from the API and throw a readable error on failure.
+  // Fetch JSON from the API. A 401 means the login expired: go back to /login.
   async function getJson(path, options) {
     const response = await fetch(API + path, options);
     if (response.status === 401) {
-      // Login expired (or server restarted): go back to the login page.
       window.location.href = "/login";
       throw new Error("Login required");
     }
@@ -248,100 +136,206 @@
     return response.json();
   }
 
-  // Fill the header time, the five cards and the threshold line.
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+  // Headline, threshold line, status bar and filter buttons.
   function renderSummary(summary) {
+    const counts = summary.by_status;
     document.getElementById("last-scan").textContent = summary.last_scan ? formatDateTime(summary.last_scan) : "never";
-    for (const node of document.querySelectorAll(".count[data-status]")) {
-      const n = summary.by_status[node.dataset.status] || 0;
-      node.textContent = n;
-      node.parentElement.classList.toggle("zero", n === 0);  // gray when empty
-    }
     document.getElementById("thresholds").textContent =
-      "Thresholds: warning ≤ " + summary.warning_days + " days, critical ≤ " + summary.critical_days + " days";
+      "Warning at " + summary.warning_days + " days or less, critical at " + summary.critical_days + " days or less.";
+
+    // Headline in plain words: what needs action first.
+    const urgent = (counts.expired || 0) + (counts.critical || 0);
+    const headline = document.getElementById("headline");
+    if (summary.total === 0) headline.textContent = "No certificates scanned yet";
+    else if (urgent > 0) headline.textContent = plural(urgent, "certificate") + " need" + (urgent === 1 ? "s" : "") + " attention";
+    else if (counts.warning) headline.textContent = plural(counts.warning, "certificate") + " expiring soon";
+    else headline.textContent = "All " + plural(summary.total, "certificate") + " look fine";
+
+    // Status bar: one segment per status, width = share of the total.
+    const bar = document.getElementById("status-bar");
+    bar.replaceChildren();
+    for (const [key, info] of Object.entries(STATUS)) {
+      const n = counts[key] || 0;
+      if (n === 0) continue;
+      const segment = el("div", info.bg);
+      segment.style.flexGrow = n;
+      bar.appendChild(segment);
+    }
+
+    // Filter buttons: "All 8", "Expired 1", ... Empty statuses are left out.
+    const nav = document.getElementById("filters");
+    nav.replaceChildren(filterButton("all", "All", summary.total, null));
+    for (const [key, info] of Object.entries(STATUS)) {
+      const n = counts[key] || 0;
+      if (n > 0) nav.appendChild(filterButton(key, info.label, n, info));
+    }
   }
 
-  // Build one table row per certificate.
-  function renderRows(scans) {
+  function filterButton(key, label, count, info) {
+    const active = key === activeFilter;
+    const button = el("button", "btn-quiet flex items-center gap-2 " + (active ? "bg-surface text-ink ring-1 ring-line" : ""));
+    button.type = "button";
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+    if (info) button.appendChild(el("span", "size-2 rounded-full " + info.bg));
+    button.appendChild(el("span", null, label));
+    button.appendChild(el("span", "font-mono text-xs text-muted", count));
+    button.addEventListener("click", () => {
+      activeFilter = key;
+      document.querySelectorAll("#filters button").forEach(b => {
+        const on = b === button;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.classList.toggle("bg-surface", on); b.classList.toggle("text-ink", on);
+        b.classList.toggle("ring-1", on); b.classList.toggle("ring-line", on);
+      });
+      renderRows();
+    });
+    return button;
+  }
+
+  // Table rows for the current filter. The API already sorts by days left.
+  function renderRows() {
     const tbody = document.getElementById("rows");
-    tbody.replaceChildren();  // clear old rows
+    tbody.replaceChildren();
+    const scans = activeFilter === "all" ? allScans : allScans.filter(s => (STATUS[s.status] ? s.status : "error") === activeFilter);
 
     if (scans.length === 0) {
       const tr = el("tr");
-      const td = el("td", "empty", "No scans yet. Click Scan now.");
-      td.colSpan = 7;
+      const td = el("td", "px-4 py-12 text-center text-muted",
+        allScans.length === 0 ? "Nothing here yet. The first scan starts automatically." : "No certificates with this status.");
+      td.colSpan = 6;
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
     }
 
     for (const s of scans) {
-      const tr = el("tr", statusClass(s.status));
+      const info = statusInfo(s.status);
+      const tr = el("tr", "align-top transition-colors duration-150 hover:bg-hover");
 
-      // Status badge
-      const statusTd = el("td");
-      statusTd.appendChild(el("span", "badge", s.status));
+      // Days left: large number. Coloured only when it needs attention.
+      const days = s.days_remaining;
+      const daysTd = el("td", "px-4 py-3 text-right font-mono text-lg leading-6 tabular-nums " +
+        (s.status === "healthy" ? "text-ink" : info.text), days === null ? "–" : days);
+      tr.appendChild(daysTd);
+
+      // Status: small dot plus the word (colour is never the only signal).
+      const statusTd = el("td", "px-4 py-3 whitespace-nowrap");
+      const pill = el("span", "inline-flex items-center gap-2 leading-6 font-medium " + info.text);
+      pill.appendChild(el("span", "size-2 rounded-full " + info.bg));
+      pill.appendChild(el("span", null, info.label));
+      statusTd.appendChild(pill);
       tr.appendChild(statusTd);
 
-      // Host (or file path) with a small "file"/"endpoint" tag
-      const hostTd = el("td");
-      const hostLine = el("div");
-      hostLine.appendChild(el("span", "host", s.host));
-      hostLine.appendChild(el("span", "tag", s.source === "file" ? "file" : "endpoint"));
-      hostTd.appendChild(hostLine);
-      if (s.error_message) hostTd.appendChild(el("div", "detail", s.error_message));  // why it failed
-      tr.appendChild(hostTd);
+      // Certificate: file name or host:port, then the subject or full path underneath.
+      const certTd = el("td", "px-4 py-3");
+      const top = el("div", "flex flex-wrap items-baseline gap-x-2 leading-6");
+      if (s.source === "file") {
+        const fileName = s.host.split(/[\\/]/).pop();
+        top.appendChild(el("span", "font-medium break-words", fileName));
+        top.appendChild(el("span", "text-xs text-muted", "file"));
+        certTd.appendChild(top);
+        certTd.appendChild(el("div", "font-mono text-xs text-muted break-all", s.host));
+      } else {
+        top.appendChild(el("span", "font-medium break-words", s.host));
+        top.appendChild(el("span", "font-mono text-xs text-muted", ":" + s.port));
+        certTd.appendChild(top);
+        const cn = commonName(s.subject);
+        if (cn && cn !== s.host) certTd.appendChild(el("div", "font-mono text-xs text-muted break-all", cn));
+      }
+      if (s.error_message) certTd.appendChild(el("div", "mt-1 text-xs text-error", s.error_message));
+      tr.appendChild(certTd);
 
-      tr.appendChild(el("td", "num", s.source === "file" ? "-" : s.port));  // files have no port
-      tr.appendChild(el("td", "num days", s.days_remaining === null ? "-" : s.days_remaining));
-      tr.appendChild(el("td", "nowrap", formatDate(s.not_after)));
-      tr.appendChild(el("td", null, commonName(s.issuer) || commonName(s.subject) || "-"));
-      tr.appendChild(el("td", "nowrap", formatDateTime(s.scanned_at)));
+      tr.appendChild(el("td", "px-4 py-3 leading-6 whitespace-nowrap", formatDate(s.not_after)));
+      tr.appendChild(el("td", "px-4 py-3 leading-6 text-muted", commonName(s.issuer) || "–"));
+      tr.appendChild(el("td", "px-4 py-3 leading-6 whitespace-nowrap font-mono text-xs text-muted", formatDateTime(s.scanned_at)));
       tbody.appendChild(tr);
     }
   }
 
-  // Load summary and table together.
+  // Load the summary and the table together.
   async function loadData() {
     const [summary, scans] = await Promise.all([
       getJson("/certificates/summary"),
       getJson("/certificates/current"),
     ]);
+    allScans = scans;
+    // Keep the chosen filter only if that status still has rows.
+    if (activeFilter !== "all" && !(summary.by_status[activeFilter] > 0)) activeFilter = "all";
     renderSummary(summary);
-    renderRows(scans);
+    renderRows();
   }
 
-  function showMessage(text, ok) {
+  function showMessage(text, tone) {
     const box = document.getElementById("message");
     box.textContent = text;
-    box.className = ok ? "ok" : "fail";
+    box.className = "mt-3 min-h-5 text-sm " + (tone === "fail" ? "text-expired" : tone === "ok" ? "text-healthy" : "text-muted");
   }
 
-  // "Scan now": run the full scan, then reload the page data.
+  // Run a scan, show elapsed seconds while it runs, then reload the data.
+  // A scan also sends the email report, so it never runs twice at the same time.
   async function runScan() {
+    if (scanning) return;
+    scanning = true;
     const button = document.getElementById("scan-btn");
+    const progress = document.getElementById("scan-progress");
     const withEndpoints = document.getElementById("include-endpoints").checked;
+    const what = withEndpoints ? "live endpoints and certificate files" : "certificate files";
+    const started = Date.now();
+
     button.disabled = true;
     button.textContent = "Scanning…";
+    progress.classList.remove("hidden");
+    showMessage("Scanning " + what + "…", "info");
+    // Seconds counter on the button (the status message is not repeated every second).
+    const timer = setInterval(() => {
+      button.textContent = "Scanning… " + Math.round((Date.now() - started) / 1000) + "s";
+    }, 1000);
+
     try {
-      const result = await getJson("/scans/run?endpoints=" + (withEndpoints ? "true" : "false"), { method: "POST" });
+      const result = await getJson("/scans/run?endpoints=" + withEndpoints, { method: "POST" });
       await loadData();
-      showMessage("Scan finished: " + result.count + " certificate(s) checked.", true);
+      const seconds = Math.round((Date.now() - started) / 1000);
+      showMessage("Scan finished in " + seconds + "s: " + plural(result.count, "certificate") + " checked.", "ok");
     } catch (err) {
-      showMessage("Scan failed: " + err.message, false);
+      showMessage("Scan failed: " + err.message, "fail");
     } finally {
+      clearInterval(timer);
+      progress.classList.add("hidden");
       button.disabled = false;
       button.textContent = "Scan now";
+      scanning = false;
     }
   }
 
+  // Remember the "Live endpoints" choice between visits.
+  const endpointsBox = document.getElementById("include-endpoints");
+  endpointsBox.checked = localStorage.getItem(ENDPOINTS_KEY) !== "false";
+  endpointsBox.addEventListener("change", () => localStorage.setItem(ENDPOINTS_KEY, String(endpointsBox.checked)));
+
   document.getElementById("scan-btn").addEventListener("click", runScan);
 
-  // Log out: the server deletes the session cookie, then show the login page.
+  // Log out: the server deletes the session cookie. Clear the auto-scan flag
+  // so the next login scans again.
   document.getElementById("logout-btn").addEventListener("click", async () => {
+    sessionStorage.removeItem(AUTO_SCAN_KEY);
     await fetch("/logout", { method: "POST" });
     window.location.href = "/login";
   });
-  loadData().catch(err => showMessage("Could not load data: " + err.message, false));
+
+  // On open: show the last saved results straight away, then start a fresh scan.
+  // It runs once per browser tab, so refreshing the page does not send another email.
+  // If loading fails (for example the login expired), no scan is started.
+  loadData().then(
+    () => {
+      if (!sessionStorage.getItem(AUTO_SCAN_KEY)) {
+        sessionStorage.setItem(AUTO_SCAN_KEY, "1");
+        runScan();
+      }
+    },
+    err => showMessage("Could not load data: " + err.message, "fail"),
+  );
 </script>
 </body>
 </html>

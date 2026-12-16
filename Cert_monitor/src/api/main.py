@@ -1,8 +1,10 @@
 """FastAPI application: API routes plus the dashboard page."""
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from src.api.auth import require_login, warn_if_default_password
 from src.api.routes.auth import router as auth_router
@@ -14,6 +16,7 @@ from src.config.settings import get_settings
 from src.database import connection
 
 settings = get_settings()
+ASSETS_DIR = Path(__file__).resolve().parent / "static" / "assets"  # app.css + fonts
 
 
 @asynccontextmanager
@@ -46,3 +49,7 @@ login_required = [Depends(require_login)]
 app.include_router(scan_router, prefix=settings.api_prefix, dependencies=login_required)
 app.include_router(certificates_router, prefix=settings.api_prefix, dependencies=login_required)
 app.include_router(dashboard_router)  # dashboard page at "/"; redirects to /login itself
+
+# Public files for the pages: the Tailwind CSS and the fonts. Only the assets
+# folder is served, so the HTML templates are never shown raw.
+app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
