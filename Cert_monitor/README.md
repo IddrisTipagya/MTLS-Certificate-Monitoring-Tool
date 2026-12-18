@@ -293,7 +293,7 @@ The file scanner tests generate their own fake certificates.
 ## Hosting on Render
 
 The repo has a Render Blueprint, `render.yaml` (in the repo root). It builds
-the `Cert_monitor/Dockerfile` and runs it on Render's **Starter** plan.
+the `Cert_monitor/Dockerfile` and runs it on Render.
 This project runs at `https://cert-monitor-u4vc.onrender.com/`.
 
 1. Sign in at [render.com](https://render.com) with GitHub.
@@ -311,20 +311,6 @@ new code, open the service in Render and click
 
 At each start the container makes fresh sample certificates, so every status
 (healthy, warning, critical, expired) shows whatever the date.
-
-| | Starter (now) | Free |
-|---|---|---|
-| Sleeps when nobody visits | No | Yes, after 15 minutes; waking takes about a minute |
-| Email alerts | Sent (`ALERT_DRY_RUN=false`) | Blocked (ports 465, 587); set `ALERT_DRY_RUN=true` |
-| Scan with live endpoints | Faster (more CPU) | 1 to 3 minutes |
-| Scan results after a restart | Reset (SQLite on a disk that is wiped) | Reset |
-
-**Going back to the free plan:** in Render set the instance type to Free and
-`ALERT_DRY_RUN` to `true`; in `render.yaml` set `plan: free` and
-`ALERT_DRY_RUN: "true"`. The GitHub Actions job
-(`.github/workflows/keep-awake.yml`) visits the health check every 10 minutes
-to stop a free site from sleeping, but GitHub may run it late or skip runs.
-Turn it off in the repo's **Actions** tab when it is not needed.
 
 ## Security notes
 
