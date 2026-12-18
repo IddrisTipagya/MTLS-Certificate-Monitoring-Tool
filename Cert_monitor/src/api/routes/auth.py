@@ -42,7 +42,7 @@ def login(body: LoginRequest):
         max_age=get_settings().session_hours * 3600,
         httponly=True,  # JavaScript cannot read the cookie
         samesite="lax",  # other websites cannot send it with POST requests
-        # secure=True would require HTTPS. Turn it on when served over HTTPS.
+        secure=get_settings().cookie_secure,  # HTTPS only when COOKIE_SECURE=true
     )
     return response
 

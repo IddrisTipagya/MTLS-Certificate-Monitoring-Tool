@@ -55,6 +55,19 @@ def test_login_sets_httponly_cookie_and_opens_dashboard(anon_client):
     assert anon_client.get(PREFIX + "/certificates/summary").status_code == 200
 
 
+def test_cookie_is_https_only_when_cookie_secure_is_on(anon_client, monkeypatch):
+    # Off by default (local demo over http); on when hosted behind HTTPS.
+    from src.config.settings import get_settings
+
+    login = {"username": "admin", "password": "admin123"}
+    plain = anon_client.post("/login", json=login).headers["set-cookie"].lower()
+    assert "secure" not in plain
+
+    monkeypatch.setattr(get_settings(), "cookie_secure", True)
+    secure = anon_client.post("/login", json=login).headers["set-cookie"].lower()
+    assert "; secure" in secure
+
+
 def test_logout_removes_access(client):
     assert client.get(PREFIX + "/certificates/summary").status_code == 200
     client.post("/logout")

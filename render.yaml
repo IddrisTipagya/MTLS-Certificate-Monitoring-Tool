@@ -1,0 +1,32 @@
+# Render Blueprint: hosts the dashboard on Render's free plan.
+# In Render: New > Blueprint > pick this repo. Render reads this file.
+# Secrets are NOT stored here: values marked "sync: false" are typed in
+# the Render dashboard when the Blueprint is created.
+services:
+  - type: web
+    name: cert-monitor
+    runtime: docker
+    plan: free
+    # The app lives in the Cert_monitor folder of this repo.
+    dockerContext: ./Cert_monitor
+    dockerfilePath: ./Cert_monitor/Dockerfile
+    healthCheckPath: /api/v1/health   # Render checks this before going live
+    autoDeploy: true                  # redeploy on every push to main
+    envVars:
+      - key: APP_ENV
+        value: production
+      # Login cookie only over HTTPS (Render serves the site over HTTPS).
+      - key: COOKIE_SECURE
+        value: "true"
+      # Free plan blocks outgoing email (SMTP ports 465/587), so alerts are
+      # printed to the Render log instead of being sent.
+      - key: ALERT_DRY_RUN
+        value: "true"
+      - key: DASHBOARD_USERNAME
+        value: admin
+      # Typed in the Render dashboard; never committed.
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      # Random key made by Render; keeps logins valid across restarts.
+      - key: SESSION_SECRET
+        generateValue: true

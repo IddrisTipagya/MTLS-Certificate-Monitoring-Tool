@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # (everyone must log in again after a restart).
     session_secret: str = ""
     session_hours: int = 8  # how long a login lasts
+    # true = the browser sends the login cookie only over HTTPS.
+    # Turn on when the app is hosted behind HTTPS (e.g. on Render).
+    cookie_secure: bool = False
 
     # Alerts. Dry-run is ON by default: alerts are printed, not sent.
     alert_dry_run: bool = True

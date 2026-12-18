@@ -24,4 +24,9 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# At each start:
+# 1. make fresh sample certificates, so each keeps its status (healthy,
+#    warning, critical, expired) however many days have passed;
+# 2. start the web server on $PORT (hosts like Render set it), else 8000.
+#    --proxy-headers: trust the host's HTTPS proxy for the real scheme/IP.
+CMD ["sh", "-c", "python scripts/generate_sample_certs.py && exec uvicorn src.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
