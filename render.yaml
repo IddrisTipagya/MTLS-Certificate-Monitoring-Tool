@@ -11,7 +11,9 @@ services:
     dockerContext: ./Cert_monitor
     dockerfilePath: ./Cert_monitor/Dockerfile
     healthCheckPath: /api/v1/health   # Render checks this before going live
-    autoDeploy: true                  # redeploy on every push to main
+    # Off: a push (even a README change) would restart the site and make it
+    # slow for a few minutes. Deploy by hand in Render: Manual Deploy.
+    autoDeploy: false
     envVars:
       - key: APP_ENV
         value: production

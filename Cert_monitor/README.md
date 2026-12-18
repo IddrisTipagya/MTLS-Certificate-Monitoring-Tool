@@ -307,14 +307,20 @@ What to expect on the free plan:
 
 | Behaviour | Why |
 |---|---|
-| First visit after a quiet period takes about a minute | Free services sleep after 15 minutes without traffic |
+| First visit after a quiet period takes about a minute (the keep-awake job prevents this) | Free services sleep after 15 minutes without traffic |
 | Email and Teams alerts are only printed in the Render **Logs** | Free plan blocks outgoing email ports (25, 465, 587); `ALERT_DRY_RUN=true` |
 | Scan results reset after a redeploy or restart | The SQLite file lives on a disk that is wiped |
 | A scan with live endpoints takes 1 to 3 minutes | Small shared CPU |
 
 At each start the container makes fresh sample certificates, so every status
 (healthy, warning, critical, expired) shows whatever the date.
-Every push to `main` redeploys the site.
+Pushes to `main` do **not** redeploy the site (`autoDeploy: false`), so a
+README change cannot slow it down. To ship new code, open the service in
+Render and click **Manual Deploy > Deploy latest commit**.
+
+A GitHub Actions job (`.github/workflows/keep-awake.yml`) visits the health
+check every 10 minutes so the site does not fall asleep. Turn it off in the
+repo's **Actions** tab when the demo period is over.
 
 ## Security notes
 
